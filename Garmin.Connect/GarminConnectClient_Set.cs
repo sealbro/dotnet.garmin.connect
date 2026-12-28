@@ -39,10 +39,7 @@ public partial class GarminConnectClient
 
     public async Task UpdateActivity(GarminUpdateActivity activity, CancellationToken cancellationToken = default)
     {
-        if (activity.ActivityId == 0)
-        {
-            throw new ArgumentException("ActivityId must be from existing activity");
-        }
+        EnsureValidActivityId(activity.ActivityId, nameof(activity));
 
         var activityUrl = $"{ActivityUrl}{activity.ActivityId}";
 
@@ -51,10 +48,7 @@ public partial class GarminConnectClient
 
     public async Task DeleteActivity(long activityId, CancellationToken cancellationToken = default)
     {
-        if (activityId == 0)
-        {
-            throw new ArgumentException("ActivityId must be from existing activity");
-        }
+        EnsureValidActivityId(activityId);
 
         var activityUrl = $"{ActivityUrl}{activityId}";
 
@@ -63,17 +57,11 @@ public partial class GarminConnectClient
 
     public async Task<ActivityImage> AddImageToActivity(long activityId, Stream imageStream, string filename, CancellationToken cancellationToken = default)
     {
-        if (activityId == 0)
-        {
-            throw new ArgumentException("ActivityId must be from existing activity");
-        }
+        EnsureValidActivityId(activityId);
 
         ArgumentNullException.ThrowIfNull(imageStream);
 
-        if (string.IsNullOrWhiteSpace(filename))
-        {
-            throw new ArgumentException("Filename must be provided");
-        }
+        EnsureProvided(filename, nameof(filename));
 
         var imageUrl = $"{ActivityUrl}{activityId}/image";
         using var buffer = new MemoryStream();
@@ -86,7 +74,7 @@ public partial class GarminConnectClient
             null,
             () =>
             {
-                var fileContent = new ByteArrayContent(imageBytes) { Headers = { ContentType = MediaTypeHeaderValue.Parse("application/octet-stream") } };
+                var fileContent = new ByteArrayContent(imageBytes) { Headers = { ContentType = ResolveImageContentType(filename) } };
 
                 return new MultipartFormDataContent { { fileContent, "file", filename } };
             },
@@ -97,17 +85,11 @@ public partial class GarminConnectClient
 
     public async Task RemoveImageFromActivity(long activityId, string imageId, CancellationToken cancellationToken = default)
     {
-        if (activityId == 0)
-        {
-            throw new ArgumentException("ActivityId must be from existing activity");
-        }
+        EnsureValidActivityId(activityId);
 
-        if (string.IsNullOrWhiteSpace(imageId))
-        {
-            throw new ArgumentException("ImageId cannot be null or whitespace");
-        }
+        EnsureProvided(imageId, nameof(imageId));
 
-        var imageUrl = $"{ActivityUrl}{activityId}/image/{imageId}";
+        var imageUrl = $"{ActivityUrl}{activityId}/image/{Uri.EscapeDataString(imageId)}";
 
         using var response = await _context.MakeHttpDelete(imageUrl, null, cancellationToken);
     }
@@ -307,17 +289,11 @@ public partial class GarminConnectClient
 
     public async Task<GarminGear> LinkActivityGear(long activityId, string gearUid, CancellationToken cancellationToken = default)
     {
-        if (activityId == 0)
-        {
-            throw new ArgumentException("ActivityId must be from existing activity");
-        }
+        EnsureValidActivityId(activityId);
 
-        if (string.IsNullOrWhiteSpace(gearUid))
-        {
-            throw new ArgumentException("GearUid must be provided");
-        }
+        EnsureProvided(gearUid, nameof(gearUid));
 
-        var linkActivityGearUrl = $"{GearUrl}link/{gearUid}/activity/{activityId}";
+        var linkActivityGearUrl = $"{GearUrl}link/{Uri.EscapeDataString(gearUid)}/activity/{activityId}";
 
         using var response = await _context.MakeHttpRequest(linkActivityGearUrl, HttpMethod.Put, null, () => null, cancellationToken);
 
@@ -326,20 +302,41 @@ public partial class GarminConnectClient
 
     public async Task<GarminGear> UnlinkActivityGear(long activityId, string gearUid, CancellationToken cancellationToken = default)
     {
-        if (activityId == 0)
-        {
-            throw new ArgumentException("ActivityId must be from existing activity");
-        }
+        EnsureValidActivityId(activityId);
 
-        if (string.IsNullOrWhiteSpace(gearUid))
-        {
-            throw new ArgumentException("GearUid must be provided");
-        }
+        EnsureProvided(gearUid, nameof(gearUid));
 
-        var unlinkActivityGearUrl = $"{GearUrl}unlink/{gearUid}/activity/{activityId}";
+        var unlinkActivityGearUrl = $"{GearUrl}unlink/{Uri.EscapeDataString(gearUid)}/activity/{activityId}";
 
         using var response = await _context.MakeHttpRequest(unlinkActivityGearUrl, HttpMethod.Put, null, () => null, cancellationToken);
 
         return await _context.Deserialize<GarminGear>(unlinkActivityGearUrl, response, cancellationToken);
     }
+
+    private static void EnsureValidActivityId(long activityId, string paramName = "activityId")
+    {
+        if (activityId <= 0)
+        {
+            throw new ArgumentException("ActivityId must be from existing activity", paramName);
+        }
+    }
+
+    private static void EnsureProvided(string value, string paramName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ArgumentException($"{paramName} must be provided", paramName);
+        }
+    }
+
+    private static MediaTypeHeaderValue ResolveImageContentType(string filename) =>
+        new(Path.GetExtension(filename).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".heic" => "image/heic",
+            _ => "application/octet-stream"
+        });
 }

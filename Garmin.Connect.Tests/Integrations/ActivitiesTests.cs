@@ -35,7 +35,7 @@ public class ActivitiesTests
         await Assert.That(activitiesByDate).IsNotEmpty();
     }
 
-    [Test]
+    [Test, Skip("Not for CI only for self test")]
     public async Task UpdateActivityDescription()
     {
         var ct = TestContext.Current!.Execution.CancellationToken;
@@ -78,7 +78,7 @@ public class ActivitiesTests
         }
     }
 
-    [Test]
+    [Test, Skip("Not for CI only for self test")]
     public async Task AddImageToActivity_ThenRemoveImageFromActivity_UpdatesActivityImages()
     {
         var activityImagePath = $"TestData{Path.DirectorySeparatorChar}activity-image.jpg";

@@ -21,10 +21,16 @@ public record GarminUpdateActivity
 
     [JsonPropertyName("accessControlRuleDTO")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public AccessControlRuleDto AccessControlRuleDto { get; init; }
+    public UpdateAccessControlRule AccessControlRuleDto { get; init; }
 }
 
 public record UpdateActivityType
+{
+    [JsonPropertyName("typeKey")]
+    public string TypeKey { get; init; }
+}
+
+public record UpdateAccessControlRule
 {
     [JsonPropertyName("typeKey")]
     public string TypeKey { get; init; }
