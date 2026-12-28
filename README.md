@@ -69,6 +69,8 @@ A wrong password or MFA code fails right away, with `Code.InvalidCredentials` or
 Tokens saved by earlier versions keep working after an upgrade, so there is no forced login.
 That matters for MFA accounts that run unattended.
 
+The full flow, with diagrams, is in [docs/AUTH.md](docs/AUTH.md).
+
 ### Token caching
 
 To avoid re-authenticating on every startup, pass an `ITokenCache` implementation.
