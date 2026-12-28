@@ -18,7 +18,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.1" />
-        <PackageReference Include="TUnit" Version="1.65.63" />
+        <PackageReference Include="TUnit" Version="1.95.10" />
     </ItemGroup>
 
     <ItemGroup>
