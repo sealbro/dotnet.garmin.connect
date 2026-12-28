@@ -204,6 +204,4 @@ dotnet test --project Garmin.Connect.Tests/Garmin.Connect.Tests.csproj \
 ## Thanks
 
 - The first vision from [cyberjunky/python-garminconnect](https://github.com/cyberjunky/python-garminconnect)
-- Icons made by [Freepik](https://www.freepik.com) from [www.flaticon.com](https://www.flaticon.com/)
-- Converter JSON to C# [app.quicktype.io](https://app.quicktype.io/)
 - and [Garmin](https://connect.garmin.com) for the best devices
