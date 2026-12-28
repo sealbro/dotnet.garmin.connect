@@ -3,7 +3,11 @@ using System.Text.Json.Serialization;
 
 namespace Garmin.Connect.Models;
 
-public record GarminExerciseSets
+[Obsolete("This is the activity summary, not its exercise sets. Use GarminActivitySummary.")]
+public record GarminExerciseSets : GarminActivitySummary;
+
+/// <summary>An activity's summary, type, event type, access rule and metadata.</summary>
+public record GarminActivitySummary
 {
     [JsonPropertyName("activityId")]
     public long ActivityId { get; init; }

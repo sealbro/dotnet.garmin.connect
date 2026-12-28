@@ -177,8 +177,14 @@ public interface IGarminConnectClient
         int maxPolylineSize = 4000, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetch activity exercise sets
+    /// Fetch an activity's summary, type, event type and metadata by its id
     /// </summary>
+    Task<GarminActivitySummary> GetActivity(long activityId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch an activity's summary. Despite the name it never returned exercise sets
+    /// </summary>
+    [Obsolete("Returns the activity summary, not exercise sets. Use GetActivity.")]
     Task<GarminExerciseSets> GetActivityExerciseSets(long activityId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -555,4 +561,88 @@ public interface IGarminConnectClient
     /// </summary>
     Task<GarminPersonalRecord[]> GetPersonalRecordCandidatesForActivity(long activityId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch training readiness snapshots on a day. Empty when the device does not support it
+    /// </summary>
+    Task<GarminTrainingReadiness[]> GetTrainingReadiness(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch training status, training load balance and the latest VO2 max on a day
+    /// </summary>
+    Task<GarminTrainingStatus> GetTrainingStatus(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch VO2 max and heat and altitude acclimation for each day between specific dates
+    /// </summary>
+    Task<GarminMaxMetrics[]> GetMaxMetrics(DateTime startDate, DateTime endDate,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the latest predicted 5K, 10K, half marathon and marathon times
+    /// </summary>
+    Task<GarminRacePrediction> GetLatestRacePredictions(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch predicted race times between specific dates, per day or per month
+    /// </summary>
+    Task<GarminRacePrediction[]> GetRacePredictions(DateTime startDate, DateTime endDate,
+        string aggregation = "daily", CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the latest lactate threshold speed and heart rate
+    /// </summary>
+    Task<GarminLactateThreshold[]> GetLactateThreshold(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the latest cycling functional threshold power
+    /// </summary>
+    Task<GarminFunctionalThresholdPower> GetCyclingFtp(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch floors climbed and descended through a day
+    /// </summary>
+    Task<GarminFloorsData> GetFloors(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch how many activities the user has
+    /// </summary>
+    Task<GarminActivitiesCount> GetActivitiesCount(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch every activity type Garmin knows
+    /// </summary>
+    Task<ActivityTypeDto[]> GetActivityTypes(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch time spent in each power zone during an activity
+    /// </summary>
+    Task<GarminHrTimeInZones[]> GetActivityPowerInTimezones(long activityId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch an activity's splits by kind, such as its run and walk parts
+    /// </summary>
+    Task<GarminActivityTypedSplits> GetActivityTypedSplits(long activityId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch every weigh-in on a day
+    /// </summary>
+    Task<GarminDailyWeighIns> GetDailyWeighIns(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch total distance and activity count for a gear by its uuid
+    /// </summary>
+    Task<GarminGearStats> GetGearStats(string gearUuid, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the user's personal information and biometric profile
+    /// </summary>
+    Task<GarminPersonalInformation> GetPersonalInformation(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the primary training device and the devices that could take its place
+    /// </summary>
+    Task<GarminPrimaryTrainingDevice> GetPrimaryTrainingDevice(CancellationToken cancellationToken = default);
 }
