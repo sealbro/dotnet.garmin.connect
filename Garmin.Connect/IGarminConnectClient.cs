@@ -398,4 +398,161 @@ public interface IGarminConnectClient
     /// <param name="stream">Stream with file content</param>
     /// <param name="cancellationToken"></param>
     Task UploadFile(string filename, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch every badge the user has earned
+    /// </summary>
+    Task<GarminBadge[]> GetEarnedBadges(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch badges the user can still earn, including exclusive ones
+    /// </summary>
+    Task<GarminBadge[]> GetAvailableBadges(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch badges the user has started but not finished, and repeatable badges not yet at their limit
+    /// </summary>
+    Task<GarminBadge[]> GetInProgressBadges(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the most recently earned badges
+    /// </summary>
+    Task<GarminBadge[]> GetLatestEarnedBadges(int limit = 5, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch one badge with its related badges
+    /// </summary>
+    Task<GarminBadge> GetBadgeDetail(long badgeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the lookup tables that name badge types, categories, difficulties and units
+    /// </summary>
+    Task<GarminBadgeAttributes> GetBadgeAttributes(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch badges earned by an activity
+    /// </summary>
+    Task<GarminBadge[]> GetBadgesForActivity(long activityId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch badges earned on a day
+    /// </summary>
+    Task<GarminBadge[]> GetBadgesForDay(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch past challenges between connections. Pages start at 0
+    /// </summary>
+    Task<GarminAdHocChallenge[]> GetAdHocChallenges(int start = 0, int limit = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch running challenges between connections
+    /// </summary>
+    Task<GarminAdHocChallenge[]> GetActiveAdHocChallenges(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch completed badge challenges. Pages start at 1
+    /// </summary>
+    Task<GarminBadgeChallenge[]> GetCompletedBadgeChallenges(int start = 1, int limit = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch badge challenges the user can join. Pages start at 1
+    /// </summary>
+    Task<GarminBadgeChallenge[]> GetAvailableBadgeChallenges(int start = 1, int limit = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch joined badge challenges that are not completed. Pages start at 1
+    /// </summary>
+    Task<GarminBadgeChallenge[]> GetNonCompletedBadgeChallenges(int start = 1, int limit = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch virtual challenges in progress, such as a climb. Pages start at 1
+    /// </summary>
+    Task<GarminBadgeChallenge[]> GetInProgressVirtualChallenges(int start = 1, int limit = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch virtual challenges the user can start. Pages start at 1
+    /// </summary>
+    Task<GarminBadgeChallenge[]> GetAvailableVirtualChallenges(int start = 1, int limit = 100,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch completed virtual challenges, newest first. Pages start at 1
+    /// </summary>
+    Task<GarminBadgeChallenge[]> GetCompletedVirtualChallenges(int start = 1, int limit = 100,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch one badge challenge by its uuid
+    /// </summary>
+    Task<GarminBadgeChallenge> GetBadgeChallenge(string challengeUuid, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch every activity goal with a status of active, future or past
+    /// </summary>
+    Task<GarminGoal[]> GetGoals(string status = "active", CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the daily steps goal on a day
+    /// </summary>
+    Task<GarminWellnessGoal> GetStepsGoal(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the daily pushes goal on a day, for wheelchair users
+    /// </summary>
+    Task<GarminWellnessGoal> GetPushesGoal(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the goal values in effect on a day
+    /// </summary>
+    Task<GarminEffectiveGoal[]> GetEffectiveGoals(DateTime date, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the value of one goal type in effect on a day, such as STEPS or FLOORS_CLIMBED
+    /// </summary>
+    Task<GarminEffectiveGoal> GetEffectiveGoal(string goalType, DateTime date,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the wellness goals set in Garmin Connect
+    /// </summary>
+    Task<GarminUserGoal[]> GetUserGoals(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch one wellness goal by type, such as STEPS, for a DAILY or SEVEN_DAYS period
+    /// </summary>
+    Task<GarminUserGoal> GetUserGoal(string goalType, string trackingPeriod = "DAILY",
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the weight goals in effect between specific dates
+    /// </summary>
+    Task<GarminWeightGoal> GetWeightGoal(DateTime startDate, DateTime endDate,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch personal records waiting to be accepted
+    /// </summary>
+    Task<GarminPersonalRecord[]> GetPersonalRecordCandidates(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch the kinds of personal records and whether each is shown
+    /// </summary>
+    Task<GarminPersonalRecordType[]> GetPersonalRecordTypes(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch personal records set by an activity
+    /// </summary>
+    Task<GarminPersonalRecord[]> GetPersonalRecordsForActivity(long activityId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetch personal record candidates from an activity
+    /// </summary>
+    Task<GarminPersonalRecord[]> GetPersonalRecordCandidatesForActivity(long activityId,
+        CancellationToken cancellationToken = default);
 }
