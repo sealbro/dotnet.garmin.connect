@@ -58,13 +58,13 @@ public class ActivitiesTests
         {
             await _garmin.UpdateActivity(updateActivity, ct);
             descriptionChanged = true;
-            var updatedActivity = await _garmin.GetActivityExerciseSets(activity.ActivityId, ct);
+            var updatedActivity = await _garmin.GetActivity(activity.ActivityId, ct);
 
             await Assert.That(updatedActivity.Description)
                 .IsEqualTo(expectedDescription);
 
             await _garmin.UpdateActivity(updateActivity with { Description = originalDescription }, ct);
-            updatedActivity = await _garmin.GetActivityExerciseSets(activity.ActivityId, ct);
+            updatedActivity = await _garmin.GetActivity(activity.ActivityId, ct);
             descriptionChanged = false;
 
             await Assert.That(updatedActivity.Description ?? string.Empty).IsEqualTo(originalDescription);
@@ -84,7 +84,7 @@ public class ActivitiesTests
         var activityImagePath = $"TestData{Path.DirectorySeparatorChar}activity-image.jpg";
         var ct = TestContext.Current!.Execution.CancellationToken;
         var activity = (await _lazyActivities.Value).First();
-        var activityBefore = await _garmin.GetActivityExerciseSets(activity.ActivityId, ct);
+        var activityBefore = await _garmin.GetActivity(activity.ActivityId, ct);
         var previousImageIds = activityBefore.MetadataDto.ActivityImages.Select(x => x.ImageId).ToArray();
         var imagePath = Path.Combine(AppContext.BaseDirectory, activityImagePath);
         var filename = Path.GetFileName(imagePath);
@@ -103,7 +103,7 @@ public class ActivitiesTests
             await Assert.That(addedImage.ImageId).IsNotNull().And.IsNotEmpty();
             await Assert.That(previousImageIds).DoesNotContain(addedImage.ImageId);
 
-            var activityWithImage = await _garmin.GetActivityExerciseSets(activity.ActivityId, ct);
+            var activityWithImage = await _garmin.GetActivity(activity.ActivityId, ct);
             var imageIdsAfterAdd = activityWithImage.MetadataDto.ActivityImages.Select(x => x.ImageId).ToArray();
 
             await Assert.That(imageIdsAfterAdd).Contains(addedImage.ImageId);
@@ -111,7 +111,7 @@ public class ActivitiesTests
             await _garmin.RemoveImageFromActivity(activity.ActivityId, addedImage.ImageId, ct);
             imageRemoved = true;
 
-            var activityAfterRemove = await _garmin.GetActivityExerciseSets(activity.ActivityId, ct);
+            var activityAfterRemove = await _garmin.GetActivity(activity.ActivityId, ct);
             var imageIdsAfterRemove = activityAfterRemove.MetadataDto.ActivityImages.Select(x => x.ImageId).ToArray();
 
             await Assert.That(imageIdsAfterRemove).DoesNotContain(addedImage.ImageId);
@@ -183,33 +183,33 @@ public class ActivitiesTests
     }
 
     [Test]
-    public async Task GetActivityExerciseSets_Exists()
+    public async Task GetActivity_Exists()
     {
         var garminActivities = await _lazyActivities.Value;
         var activityId = garminActivities.First().ActivityId;
 
-        var garminExerciseSets =
-            await _garmin.GetActivityExerciseSets(activityId, TestContext.Current!.Execution.CancellationToken);
+        var activity =
+            await _garmin.GetActivity(activityId, TestContext.Current!.Execution.CancellationToken);
 
-        await Assert.That(garminExerciseSets.ActivityId).IsNotEqualTo(0);
+        await Assert.That(activity.ActivityId).IsNotEqualTo(0);
     }
 
     [Test, Skip("Not for CI only for self test")]
-    public async Task DeleteActivity_ThenGetActivityExerciseSets_Throws()
+    public async Task DeleteActivity_ThenGetActivity_Throws()
     {
         var ct = TestContext.Current!.Execution.CancellationToken;
         long activityId = 0;
 
         await Assert.That(activityId).IsNotEqualTo(0).Because("Set a known activity ID before running this test.");
 
-        var activity = await _garmin.GetActivityExerciseSets(activityId, ct);
+        var activity = await _garmin.GetActivity(activityId, ct);
 
         await Assert.That(activity).IsNotNull();
         await Assert.That(activity.ActivityId).IsEqualTo(activityId);
 
         await _garmin.DeleteActivity(activityId, ct);
 
-        await Assert.That(async () => await _garmin.GetActivityExerciseSets(activityId, ct))
+        await Assert.That(async () => await _garmin.GetActivity(activityId, ct))
             .Throws<GarminConnectRequestException>();
     }
 

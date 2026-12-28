@@ -13,6 +13,7 @@ public partial class GarminConnectClient : IGarminConnectClient
 
     private const string UserProfileUrl = "/userprofile-service/socialProfile";
     private const string UserSettingsUrl = "/userprofile-service/userprofile/user-settings";
+    private const string PersonalInformationUrl = "/userprofile-service/userprofile/personal-information/";
     private const string UserSummaryUrl = "/usersummary-service/usersummary/daily/";
     private const string UserSummaryHydrationDataUrl = "/usersummary-service/usersummary/hydration/daily/";
     private const string UserSummaryChartUrl = "/wellness-service/wellness/dailySummaryChart/";
@@ -21,6 +22,7 @@ public partial class GarminConnectClient : IGarminConnectClient
     private const string WeightUrl = "/weight-service/weight";
     private const string BodyCompositionUrl = "/weight-service/weight/daterangesnapshot";
     private const string ActivitiesUrl = "/activitylist-service/activities/search/activities";
+    private const string ActivitiesCountUrl = "/activitylist-service/activities/count";
     private const string ActivityUrl = "/activity-service/activity/";
     private const string PersonalRecordUrl = "/personalrecord-service/personalrecord/";
     private const string TcxDownloadUrl = "/download-service/export/tcx/activity/";
@@ -31,6 +33,7 @@ public partial class GarminConnectClient : IGarminConnectClient
     private const string DeviceListUrl = "/device-service/deviceregistration/devices";
     private const string DeviceServiceUrl = "/device-service/deviceservice/";
     private const string DeviceMessageUrl = "/device-service/devicemessage/messages";
+    private const string PrimaryTrainingDeviceUrl = "/web-gateway/device-info/primary-training-device";
     private const string GearUrl = "/gear-service/gear/";
     private const string WorkoutUrl = "/workout-service/workout/";
     private const string WorkoutScheduleUrl = "/workout-service/schedule/";
@@ -46,6 +49,7 @@ public partial class GarminConnectClient : IGarminConnectClient
     private const string IntensityMinutesDailyUrl = "/wellness-service/wellness/daily/im/";
     private const string AllDayStressUrl = "/wellness-service/wellness/dailyStress/";
     private const string AllDayEventsUrl = "/wellness-service/wellness/dailyEvents";
+    private const string FloorsChartUrl = "/wellness-service/wellness/floorsChartData/daily/";
     private const string FitnessAgeUrl = "/fitnessage-service/fitnessage/";
     private const string HeartRateZonesUrl = "/biometric-service/heartRateZones";
     private const string PowerZonesUrl = "/biometric-service/powerZones";
@@ -108,11 +112,17 @@ public partial class GarminConnectClient : IGarminConnectClient
         return result.ToArray();
     }
 
+    public Task<GarminActivitySummary> GetActivity(long activityId, CancellationToken cancellationToken = default)
+    {
+        EnsurePositive(activityId, nameof(activityId));
+
+        return _context.GetAndDeserialize<GarminActivitySummary>($"{ActivityUrl}{activityId}", cancellationToken);
+    }
+
+    [Obsolete("Returns the activity summary, not exercise sets. Use GetActivity.")]
     public Task<GarminExerciseSets> GetActivityExerciseSets(long activityId, CancellationToken cancellationToken = default)
     {
-        var exerciseSetsUrl = $"{ActivityUrl}{activityId}";
-
-        return _context.GetAndDeserialize<GarminExerciseSets>(exerciseSetsUrl, cancellationToken);
+        return _context.GetAndDeserialize<GarminExerciseSets>($"{ActivityUrl}{activityId}", cancellationToken);
     }
 
     public Task<GarminActivitySplits> GetActivitySplits(long activityId, CancellationToken cancellationToken = default)
@@ -136,6 +146,32 @@ public partial class GarminConnectClient : IGarminConnectClient
         var activityWeatherUrl = $"{ActivityUrl}{activityId}/weather";
 
         return _context.GetAndDeserialize<GarminActivityWeather>(activityWeatherUrl, cancellationToken);
+    }
+
+    public Task<GarminActivityTypedSplits> GetActivityTypedSplits(long activityId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsurePositive(activityId, nameof(activityId));
+
+        return _context.GetAndDeserialize<GarminActivityTypedSplits>($"{ActivityUrl}{activityId}/typedsplits", cancellationToken);
+    }
+
+    public Task<GarminHrTimeInZones[]> GetActivityPowerInTimezones(long activityId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsurePositive(activityId, nameof(activityId));
+
+        return _context.GetAndDeserialize<GarminHrTimeInZones[]>($"{ActivityUrl}{activityId}/powerTimeInZones", cancellationToken);
+    }
+
+    public Task<GarminActivitiesCount> GetActivitiesCount(CancellationToken cancellationToken = default)
+    {
+        return _context.GetAndDeserialize<GarminActivitiesCount>(ActivitiesCountUrl, cancellationToken);
+    }
+
+    public Task<ActivityTypeDto[]> GetActivityTypes(CancellationToken cancellationToken = default)
+    {
+        return _context.GetAndDeserialize<ActivityTypeDto[]>($"{ActivityUrl}activityTypes", cancellationToken);
     }
 
     public Task<GarminHrTimeInZones[]> GetActivityHrInTimezones(long activityId,
@@ -227,6 +263,11 @@ public partial class GarminConnectClient : IGarminConnectClient
         return _context.GetAndDeserialize<GarminDeviceMessages>(DeviceMessageUrl, cancellationToken);
     }
 
+    public Task<GarminPrimaryTrainingDevice> GetPrimaryTrainingDevice(CancellationToken cancellationToken = default)
+    {
+        return _context.GetAndDeserialize<GarminPrimaryTrainingDevice>(PrimaryTrainingDeviceUrl, cancellationToken);
+    }
+
     #endregion
 
     #region Gears
@@ -252,6 +293,13 @@ public partial class GarminConnectClient : IGarminConnectClient
         return _context.GetAndDeserialize<GarminGear[]>(activityGearsUrl, cancellationToken);
     }
 
+    public Task<GarminGearStats> GetGearStats(string gearUuid, CancellationToken cancellationToken = default)
+    {
+        EnsureProvided(gearUuid, nameof(gearUuid));
+
+        return _context.GetAndDeserialize<GarminGearStats>($"{GearUrl}stats/{Uri.EscapeDataString(gearUuid)}", cancellationToken);
+    }
+
     #endregion
 
     #region Owner
@@ -269,6 +317,14 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminUserSettings> GetUserSettings(CancellationToken cancellationToken = default)
     {
         return _context.GetAndDeserialize<GarminUserSettings>(UserSettingsUrl, cancellationToken);
+    }
+
+    public async Task<GarminPersonalInformation> GetPersonalInformation(CancellationToken cancellationToken = default)
+    {
+        var displayName = await GetDisplayName(cancellationToken);
+
+        return await _context.GetAndDeserialize<GarminPersonalInformation>(
+            $"{PersonalInformationUrl}{displayName}?includeBiometric=true&includeVO2Max=true", cancellationToken);
     }
 
     public Task<GarminPersonalRecord[]> GetPersonalRecord(string ownerDisplayName,
@@ -428,6 +484,11 @@ public partial class GarminConnectClient : IGarminConnectClient
         return _context.GetAndDeserialize<GarminAllDayEvent[]>(allDayEventsUrl, cancellationToken);
     }
 
+    public Task<GarminFloorsData> GetFloors(DateTime date, CancellationToken cancellationToken = default)
+    {
+        return _context.GetAndDeserialize<GarminFloorsData>($"{FloorsChartUrl}{date:yyyy-MM-dd}", cancellationToken);
+    }
+
     public Task<GarminFitnessAge> GetFitnessAge(DateTime date, CancellationToken cancellationToken = default)
     {
         var fitnessAgeUrl = $"{FitnessAgeUrl}{date:yyyy-MM-dd}";
@@ -538,6 +599,12 @@ public partial class GarminConnectClient : IGarminConnectClient
         var weightUrl = $"{WeightUrl}/range/{startDate:yyyy-MM-dd}/{endDate:yyyy-MM-dd}?includeAll=true";
 
         return _context.GetAndDeserialize<GarminWeightRange>(weightUrl, cancellationToken);
+    }
+
+    public Task<GarminDailyWeighIns> GetDailyWeighIns(DateTime date, CancellationToken cancellationToken = default)
+    {
+        return _context.GetAndDeserialize<GarminDailyWeighIns>(
+            $"{WeightUrl}/dayview/{date:yyyy-MM-dd}?includeAll=true", cancellationToken);
     }
 
     #endregion
