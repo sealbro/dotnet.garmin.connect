@@ -338,7 +338,7 @@ internal class GarminAuthenticationService
         {
             var oauthClient = OAuthRequest.ForRequestToken(credentials.ConsumerKey, credentials.ConsumerSecret);
             oauthClient.RequestUrl =
-                $"https://connectapi.{_authParameters.Domain}/oauth-service/oauth/preauthorized?ticket={ticket}&login-url=https://sso.garmin.com/sso/embed&accepts-mfa-tokens=true";
+                $"https://connectapi.{_authParameters.Domain}/oauth-service/oauth/preauthorized?ticket={ticket}&login-url={EmbedUrl}&accepts-mfa-tokens=true";
 
             using var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, oauthClient.RequestUrl);
             httpRequestMessage.Headers.Add("User-Agent", _authParameters.UserAgent);

@@ -27,6 +27,17 @@ var authParameters = new BasicAuthParameters("<garmin login>", "<garmin password
 var client = new GarminConnectClient(new GarminConnectContext(new HttpClient(), authParameters));
 ```
 
+### Accounts registered in China
+
+Garmin keeps these accounts on `garmin.cn`:
+
+```csharp
+var authParameters = new BasicAuthParameters("<garmin login>", "<garmin password>")
+{
+    Domain = BasicAuthParameters.ChinaDomain
+};
+```
+
 ### Authentication with MFA (multi-factor auth)
 
 ```csharp
