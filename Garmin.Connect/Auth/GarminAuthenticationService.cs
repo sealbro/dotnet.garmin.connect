@@ -92,40 +92,13 @@ internal class GarminAuthenticationService
             throw new GarminConnectAuthenticationException("Garmin returned no Set-Cookie header.")
             { Code = Code.CookiesNotFound };
 
-        var cookies = BuildCookieHeader(headerCookies);
+        var cookies = CookieHeader.Build(headerCookies);
 
         if (string.IsNullOrWhiteSpace(cookies))
             throw new GarminConnectAuthenticationException("Found cookies but they are null.")
             { Code = Code.CookiesNotFound };
 
         return cookies;
-    }
-
-    /// <summary>
-    /// Turns Set-Cookie values into a Cookie header: only the leading name=value pair of each
-    /// directive belongs there, the attributes (Path, Expires, HttpOnly, ...) do not.
-    /// </summary>
-    private static string BuildCookieHeader(IEnumerable<string> setCookieValues)
-    {
-        var pairs = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        foreach (var setCookie in setCookieValues)
-        {
-            if (string.IsNullOrWhiteSpace(setCookie))
-                continue;
-
-            var separatorIndex = setCookie.IndexOf(';');
-            var pair = (separatorIndex < 0 ? setCookie : setCookie.Substring(0, separatorIndex)).Trim();
-
-            var equalsIndex = pair.IndexOf('=');
-            if (equalsIndex <= 0)
-                continue;
-
-            // a later Set-Cookie for the same name replaces the earlier one
-            pairs[pair.Substring(0, equalsIndex)] = pair;
-        }
-
-        return string.Join("; ", pairs.Values);
     }
 
     private string FindCsrfToken(string rawResponseBody, Code failureStepCode)
@@ -137,7 +110,7 @@ internal class GarminAuthenticationService
         var tokenRegex = new Regex("name=\"_csrf\"\\s+value=\"(?<csrf>.+?)\"");
         var match = tokenRegex.Match(rawResponseBody);
         if (!match.Success)
-            throw new GarminConnectAuthenticationException($"Failed to find regex match for csrf token. tokenResult: {rawResponseBody}") { Code = failureStepCode };
+            throw new GarminConnectAuthenticationException("Failed to find regex match for csrf token.") { Code = failureStepCode };
 
         var csrfToken = match.Groups.GetValueOrDefault("csrf")?.Value;
 
@@ -302,7 +275,7 @@ internal class GarminAuthenticationService
         if (responseMessage.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden)
         {
             throw new GarminConnectAuthenticationException(
-                    $"Garmin Authentication Failed after {i} attempts. {responseMessage.StatusCode}: {content}")
+                    $"Garmin Authentication Failed after {i} attempts. {responseMessage.StatusCode}")
             { Code = Code.OAuth1TicketNotFound };
         }
 
@@ -393,12 +366,12 @@ internal class GarminAuthenticationService
 
         if (string.IsNullOrWhiteSpace(oAuthToken))
             throw new GarminConnectAuthenticationException(
-                    $"Auth appeared successful but returned OAuth1 token is null. oauth1Response: {oauth1Response}")
+                    "Auth appeared successful but returned OAuth1 token is null.")
             { Code = Code.OAuth1TokenNotFound };
 
         if (string.IsNullOrWhiteSpace(oAuthTokenSecret))
             throw new GarminConnectAuthenticationException(
-                    $"Auth appeared successful but returned OAuth1 token secret is null. oauth1Response: {oauth1Response}")
+                    "Auth appeared successful but returned OAuth1 token secret is null.")
             { Code = Code.OAuth1TokenNotFound };
 
         return new OAuth1Token
@@ -442,7 +415,7 @@ internal class GarminAuthenticationService
             var isRejected = responseMessage.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
 
             throw new GarminConnectAuthenticationException(
-                    $"Failed to exchange OAuth1 token for OAuth2 token. {responseMessage.StatusCode}: {content}")
+                    $"Failed to exchange OAuth1 token for OAuth2 token. {responseMessage.StatusCode}")
             { Code = isRejected ? Code.OAuth1TokenRejected : Code.OAuth2TokenNotFound };
         }
 
@@ -450,7 +423,7 @@ internal class GarminAuthenticationService
 
         if (string.IsNullOrWhiteSpace(token?.AccessToken))
             throw new GarminConnectAuthenticationException(
-                    $"Auth appeared successful but returned OAuth2 access token is null. content: {content}")
+                    "Auth appeared successful but returned OAuth2 access token is null.")
             { Code = Code.OAuth2TokenNotFound };
 
         return token;

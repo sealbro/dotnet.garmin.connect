@@ -10,6 +10,7 @@ internal sealed class InMemoryTokenCache : ITokenCache
     private OAuth2Token _oauth2Token;
     private DateTimeOffset _oauth2ExpiresAt;
     private OAuth1Token _oauth1Token;
+    private DiOAuthToken _diToken;
 
     public Task<OAuth2Token> GetOAuth2Token(CancellationToken cancellationToken)
     {
@@ -44,6 +45,23 @@ internal sealed class InMemoryTokenCache : ITokenCache
         lock (_lock)
         {
             _oauth1Token = token;
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task<DiOAuthToken> GetDiToken(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_diToken);
+        }
+    }
+
+    public Task SetDiToken(DiOAuthToken token, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            _diToken = token;
             return Task.CompletedTask;
         }
     }

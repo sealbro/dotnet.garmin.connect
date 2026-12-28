@@ -23,6 +23,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Garmin.Connect.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <None Include="..\LICENSE" Pack="true" PackagePath="LICENSE" />
         <None Include="..\README.md" Pack="true" PackagePath="README.md" />
         <None Include="$(PackageIconFullPath)" Pack="true" PackagePath="\" />

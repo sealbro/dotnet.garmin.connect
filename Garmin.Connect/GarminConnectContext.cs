@@ -24,7 +24,14 @@ public class GarminConnectContext
     private const int Attempts = 3;
     private const int DelayAfterFailAuth = 300;
     private const string DiBackend = "connectapi.garmin.com";
+    private static readonly TimeSpan RefreshBeforeExpiry = TimeSpan.FromMinutes(15);
     private readonly GarminAuthenticationService _garminAuthenticationService;
+
+    // Read on every request, so it lives here and the cache is only read once per instance.
+    private DiOAuthToken _diToken;
+    private bool _diTokenLoaded;
+
+    internal GarminMobileAuthenticationService MobileAuthentication { get; }
 
     public GarminConnectContext(HttpClient httpClient, IAuthParameters authParameters)
         : this(httpClient, authParameters, new NotImplementedMfaCode())
@@ -42,57 +49,150 @@ public class GarminConnectContext
         _authParameters = authParameters;
         _tokenCache = tokenCache;
         _garminAuthenticationService = new GarminAuthenticationService(_httpClient, authParameters, userMfaService);
+        MobileAuthentication = new GarminMobileAuthenticationService(_httpClient, authParameters, userMfaService);
     }
 
-    private async Task<OAuth2Token> GetOrRefreshTokenAsync(bool force, CancellationToken cancellationToken)
+    /// <param name="rejectedAccessToken">
+    /// The access token the API just refused, or null. Compared by value, so a request that failed
+    /// with a token another thread has already replaced just retries with the new one.
+    /// </param>
+    private async Task<string> GetAccessTokenAsync(string rejectedAccessToken, CancellationToken cancellationToken)
     {
-        if (!force)
+        if (_diTokenLoaded)
         {
-            var cached = await _tokenCache.GetOAuth2Token(cancellationToken);
-            if (cached is not null)
-                return cached;
+            if (IsUsable(_diToken, rejectedAccessToken))
+                return _diToken.AccessToken;
+
+            if (_diToken is null && rejectedAccessToken is null)
+            {
+                var legacy = await _tokenCache.GetOAuth2Token(cancellationToken);
+                if (!string.IsNullOrWhiteSpace(legacy?.AccessToken))
+                    return legacy.AccessToken;
+            }
         }
 
         await _authLock.WaitAsync(cancellationToken);
         try
         {
-            // Double-check: another thread may have refreshed while we were waiting
-            if (!force)
+            if (!_diTokenLoaded)
             {
-                var cached = await _tokenCache.GetOAuth2Token(cancellationToken);
-                if (cached is not null)
-                    return cached;
+                _diToken = await _tokenCache.GetDiToken(cancellationToken);
+                _diTokenLoaded = true;
             }
 
-            var cachedOAuth1Token = await _tokenCache.GetOAuth1Token(cancellationToken);
-            if (cachedOAuth1Token is not null
-                && !string.IsNullOrWhiteSpace(cachedOAuth1Token.Token)
-                && !string.IsNullOrWhiteSpace(cachedOAuth1Token.TokenSecret))
+            if (IsUsable(_diToken, rejectedAccessToken))
+                return _diToken.AccessToken;
+
+            if (CanRefresh(_diToken))
             {
                 try
                 {
-                    var renewed = await _garminAuthenticationService.ExchangeOAuth1TokenAsync(cachedOAuth1Token, cancellationToken);
-                    await _tokenCache.SetOAuth2Token(renewed, cancellationToken);
-                    return renewed;
+                    return await SaveDiToken(await MobileAuthentication.RefreshAsync(_diToken, cancellationToken), cancellationToken);
                 }
-                catch (GarminConnectAuthenticationException ex) when (ex.Code == Code.OAuth1TokenRejected)
+                catch (GarminConnectAuthenticationException ex) when (ex.Code == Code.DiRefreshTokenRejected)
                 {
-                    // cached OAuth1 token was rejected outright (401/403) — fall back to a full login.
-                    // Any other failure (429, 5xx, malformed response) is transient and propagates
-                    // instead, so a rate-limited exchange doesn't compound into a full login too.
+                    // the refresh token is dead, only a new login helps
                 }
             }
 
-            var (oAuth1Token, oAuth2Token) = await _garminAuthenticationService.RefreshGarminAuthenticationAsync(cancellationToken);
-            await _tokenCache.SetOAuth1Token(oAuth1Token, cancellationToken);
-            await _tokenCache.SetOAuth2Token(oAuth2Token, cancellationToken);
-            return oAuth2Token;
+            if (_diToken is null)
+            {
+                var legacyAccessToken = await GetLegacyAccessTokenAsync(rejectedAccessToken, cancellationToken);
+                if (legacyAccessToken is not null)
+                    return legacyAccessToken;
+            }
+
+            return await LoginAsync(cancellationToken);
         }
         finally
         {
             _authLock.Release();
         }
     }
+
+    private static bool IsUsable(DiOAuthToken token, string rejectedAccessToken) =>
+        !string.IsNullOrWhiteSpace(token?.AccessToken)
+        && token.AccessToken != rejectedAccessToken
+        && DateTimeOffset.UtcNow < token.ExpiresAt - RefreshBeforeExpiry;
+
+    private static bool CanRefresh(DiOAuthToken token) =>
+        !string.IsNullOrWhiteSpace(token?.RefreshToken)
+        && !string.IsNullOrWhiteSpace(token.ClientId)
+        && DateTimeOffset.UtcNow < token.RefreshTokenExpiresAt;
+
+    private async Task<string> SaveDiToken(DiOAuthToken token, CancellationToken cancellationToken)
+    {
+        _diToken = token;
+        await _tokenCache.SetDiToken(token, cancellationToken);
+        return token.AccessToken;
+    }
+
+    /// <summary>
+    /// Keeps tokens from the OAuth1 login working, so upgrading needs no new login. That matters
+    /// most for MFA accounts running unattended, where a new login would wait for a code.
+    /// </summary>
+    private async Task<string> GetLegacyAccessTokenAsync(string rejectedAccessToken, CancellationToken cancellationToken)
+    {
+        var cachedOAuth2Token = await _tokenCache.GetOAuth2Token(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(cachedOAuth2Token?.AccessToken) && cachedOAuth2Token.AccessToken != rejectedAccessToken)
+            return cachedOAuth2Token.AccessToken;
+
+        var cachedOAuth1Token = await _tokenCache.GetOAuth1Token(cancellationToken);
+        if (cachedOAuth1Token is null
+            || string.IsNullOrWhiteSpace(cachedOAuth1Token.Token)
+            || string.IsNullOrWhiteSpace(cachedOAuth1Token.TokenSecret))
+            return null;
+
+        try
+        {
+            var renewed = await _garminAuthenticationService.ExchangeOAuth1TokenAsync(cachedOAuth1Token, cancellationToken);
+            await _tokenCache.SetOAuth2Token(renewed, cancellationToken);
+            return renewed.AccessToken;
+        }
+        catch (GarminConnectAuthenticationException ex) when (ex.Code == Code.OAuth1TokenRejected)
+        {
+            // Rejected outright (401/403), so log in again. Any other failure (429, 5xx) is
+            // transient and propagates, so a rate-limited exchange does not compound into a login.
+            return null;
+        }
+    }
+
+    private async Task<string> LoginAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await SaveDiToken(await MobileAuthentication.LoginAsync(cancellationToken), cancellationToken);
+        }
+        catch (Exception ex) when (ShouldFallBackToOAuth1Login(ex))
+        {
+            try
+            {
+                var (oAuth1Token, oAuth2Token) = await _garminAuthenticationService.RefreshGarminAuthenticationAsync(cancellationToken);
+                await _tokenCache.SetOAuth1Token(oAuth1Token, cancellationToken);
+                await _tokenCache.SetOAuth2Token(oAuth2Token, cancellationToken);
+                return oAuth2Token.AccessToken;
+            }
+            catch (Exception fallbackException) when (fallbackException is not OperationCanceledException)
+            {
+                var mobileCode = (ex as GarminConnectAuthenticationException)?.Code ?? Code.LoginBlocked;
+                throw new GarminConnectAuthenticationException(
+                    $"Mobile login failed ({ex.Message}) and the OAuth1 login fallback failed too ({fallbackException.Message}).",
+                    fallbackException)
+                { Code = mobileCode };
+            }
+        }
+    }
+
+    /// <summary>
+    /// The older OAuth1 login is only worth trying when the mobile login was blocked or Garmin was
+    /// unreachable. A wrong password or MFA code would fail there too.
+    /// </summary>
+    private static bool ShouldFallBackToOAuth1Login(Exception exception) => exception switch
+    {
+        GarminConnectAuthenticationException auth => auth.Code is Code.LoginRateLimited or Code.LoginBlocked or Code.DiTokenNotFound,
+        HttpRequestException => true,
+        _ => false
+    };
 
     internal GarminSocialProfile Profile { get; set; }
 
@@ -149,15 +249,16 @@ public class GarminConnectContext
         IReadOnlyDictionary<string, string> headers, Func<HttpContent> contentFactory,
         CancellationToken cancellationToken)
     {
-        var force = false;
+        string rejectedAccessToken = null;
         Exception exception = null;
 
         for (var i = 0; i < Attempts; i++)
         {
             HttpResponseMessage response = null;
+            string accessToken = null;
             try
             {
-                var token = await GetOrRefreshTokenAsync(force, cancellationToken);
+                accessToken = await GetAccessTokenAsync(rejectedAccessToken, cancellationToken);
                 var requestUri = new Uri($"{_authParameters.BaseUrl}{url}");
                 using var httpRequestMessage = new HttpRequestMessage(method, requestUri);
 
@@ -171,7 +272,7 @@ public class GarminConnectContext
 
                 if (!string.IsNullOrEmpty(_authParameters.Cookies))
                     httpRequestMessage.Headers.Add("cookie", _authParameters.Cookies);
-                httpRequestMessage.Headers.Add("authorization", $"Bearer {token.AccessToken}");
+                httpRequestMessage.Headers.Add("authorization", $"Bearer {accessToken}");
                 httpRequestMessage.Headers.Add("di-backend", DiBackend);
                 httpRequestMessage.Content = contentFactory?.Invoke();
 
@@ -188,7 +289,7 @@ public class GarminConnectContext
                 if (ex.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 {
                     await Task.Delay(DelayAfterFailAuth, cancellationToken);
-                    force = true;
+                    rejectedAccessToken = accessToken;
                     continue;
                 }
 
