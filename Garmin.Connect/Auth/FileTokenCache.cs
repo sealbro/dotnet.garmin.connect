@@ -19,6 +19,8 @@ public sealed class FileTokenCache : ITokenCache
         public DateTimeOffset ExpiresAt { get; init; }
         [JsonPropertyName("oauth1_token")]
         public OAuth1Token OAuth1Token { get; init; }
+        [JsonPropertyName("di_token")]
+        public DiOAuthToken DiToken { get; init; }
     }
 
     public FileTokenCache(string filePath)
@@ -56,6 +58,19 @@ public sealed class FileTokenCache : ITokenCache
     {
         var cached = await ReadCache(cancellationToken);
         var updated = (cached ?? new CachedToken()) with { OAuth1Token = token };
+        await WriteCache(updated, cancellationToken);
+    }
+
+    public async Task<DiOAuthToken> GetDiToken(CancellationToken cancellationToken)
+    {
+        var cached = await ReadCache(cancellationToken);
+        return cached?.DiToken;
+    }
+
+    public async Task SetDiToken(DiOAuthToken token, CancellationToken cancellationToken)
+    {
+        var cached = await ReadCache(cancellationToken);
+        var updated = (cached ?? new CachedToken()) with { DiToken = token };
         await WriteCache(updated, cancellationToken);
     }
 

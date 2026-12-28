@@ -14,6 +14,15 @@ public class GarminConnectContextRefreshTests
     {
         public OAuth1Token? OAuth1;
         public OAuth2Token? OAuth2;
+        public DiOAuthToken? Di;
+
+        public Task<DiOAuthToken> GetDiToken(CancellationToken cancellationToken) => Task.FromResult(Di!);
+
+        public Task SetDiToken(DiOAuthToken token, CancellationToken cancellationToken)
+        {
+            Di = token;
+            return Task.CompletedTask;
+        }
 
         public Task<OAuth2Token> GetOAuth2Token(CancellationToken cancellationToken) => Task.FromResult(OAuth2!);
 

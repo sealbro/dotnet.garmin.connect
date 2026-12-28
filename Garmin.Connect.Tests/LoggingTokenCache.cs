@@ -68,6 +68,22 @@ public sealed class LoggingTokenCache(ITokenCache inner, string logFilePath) : I
         Log($"SetOAuth1Token (new token issued by full login) fingerprint={Fingerprint(token.Token)}");
     }
 
+    public async Task<DiOAuthToken?> GetDiToken(CancellationToken cancellationToken)
+    {
+        var token = await inner.GetDiToken(cancellationToken);
+        Log(token is null
+            ? "GetDiToken miss"
+            : $"GetDiToken hit expires_at={token.ExpiresAt:O} refresh_fingerprint={Fingerprint(token.RefreshToken)}");
+
+        return token;
+    }
+
+    public async Task SetDiToken(DiOAuthToken token, CancellationToken cancellationToken)
+    {
+        await inner.SetDiToken(token, cancellationToken);
+        Log($"SetDiToken client={token.ClientId} expires_at={token.ExpiresAt:O} refresh_fingerprint={Fingerprint(token.RefreshToken)}");
+    }
+
     private void Log(string message)
     {
         lock (_writeLock)

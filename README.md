@@ -56,9 +56,22 @@ public class StaticMfaCode : IMfaCodeProvider
 }
 ```
 
+### How login works
+
+The client logs in the way the Garmin Connect mobile app does and receives a DI OAuth2 token
+pair. The access token lasts about a day, and the refresh token renews it for about 30 days
+without another login or MFA code.
+
+If Garmin blocks or rate limits that login, the client falls back to the older OAuth1 login.
+A wrong password or MFA code fails right away, with `Code.InvalidCredentials` or
+`Code.MfaInvalidCode` on the `GarminConnectAuthenticationException`.
+
+Tokens saved by earlier versions keep working after an upgrade, so there is no forced login.
+That matters for MFA accounts that run unattended.
+
 ### Token caching
 
-To avoid re-authenticating on every startup, pass an `ITokenCache` implementation. The OAuth2 token is reused until it expires; once it does, the client renews it by re-exchanging the cached OAuth1 token instead of doing a full login, which is both cheaper and far less likely to hit Garmin's rate limiting. A full login only happens if there is no cached OAuth1 token or Garmin rejects it.
+To avoid re-authenticating on every startup, pass an `ITokenCache` implementation.
 
 **In-memory cache** (default, cleared on restart):
 
@@ -75,6 +88,8 @@ var client = new GarminConnectClient(
     new GarminConnectContext(new HttpClient(), authParameters, mfaCode, tokenCache));
 ```
 
+The file holds tokens that give access to the account, so keep it as private as a password.
+
 **Custom cache** (Redis, database, etc.):
 
 Implement `ITokenCache` to plug in any storage backend:
@@ -82,6 +97,20 @@ Implement `ITokenCache` to plug in any storage backend:
 ```csharp
 public class RedisTokenCache : ITokenCache
 {
+    public async Task<DiOAuthToken> GetDiToken(CancellationToken cancellationToken)
+    {
+        // read and return the token from Redis, or null if missing.
+        // Return it even when the access token has expired: its refresh token renews it.
+    }
+
+    public async Task SetDiToken(DiOAuthToken token, CancellationToken cancellationToken)
+    {
+        // overwrite the stored token. Garmin issues a new refresh token on every refresh
+        // and the old one stops working, so never keep an older value.
+        // Keep it until token.RefreshTokenExpiresAt.
+    }
+
+    // Used by the OAuth1 login fallback and by tokens saved before the mobile login.
     public async Task<OAuth2Token> GetOAuth2Token(CancellationToken cancellationToken)
     {
         // read and return token from Redis, or null if missing/expired
@@ -92,8 +121,6 @@ public class RedisTokenCache : ITokenCache
         // write token to Redis with TTL of token.ExpiresIn seconds
     }
 
-    // Optional — omitting these two falls back to a full login every time the OAuth2
-    // token expires, which is what earlier versions of this interface always did.
     public async Task<OAuth1Token> GetOAuth1Token(CancellationToken cancellationToken)
     {
         // read and return the long-lived OAuth1 token from Redis, or null if missing
@@ -101,10 +128,13 @@ public class RedisTokenCache : ITokenCache
 
     public async Task SetOAuth1Token(OAuth1Token token, CancellationToken cancellationToken)
     {
-        // write the OAuth1 token to Redis (no TTL — it outlives the OAuth2 token)
+        // write the OAuth1 token to Redis (no TTL, it outlives the OAuth2 token)
     }
 }
 ```
+
+A cache that does not implement `GetDiToken` and `SetDiToken` still works, but the client then
+logs in again after every restart.
 
 ## Build and publish
 
