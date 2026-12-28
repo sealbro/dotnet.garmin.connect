@@ -12,7 +12,21 @@ public class BasicAuthParameters : IAuthParameters
 
     public string UserAgent => _userAgent.New;
 
-    public string Domain => "garmin.com";
+    public const string GlobalDomain = "garmin.com";
+    public const string ChinaDomain = "garmin.cn";
+
+    private readonly string _domain = GlobalDomain;
+
+    /// <summary>
+    /// <see cref="GlobalDomain"/> by default. Accounts registered in China live on <see cref="ChinaDomain"/>.
+    /// </summary>
+    public string Domain
+    {
+        get => _domain;
+        init => _domain = value is GlobalDomain or ChinaDomain
+            ? value
+            : throw new ArgumentException($"Domain must be {GlobalDomain} or {ChinaDomain}.", nameof(value));
+    }
     public string Cookies { get; set; }
     public string Csrf { get; set; }
 

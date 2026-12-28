@@ -71,10 +71,7 @@ public partial class GarminConnectClient : IGarminConnectClient
     public async Task<GarminActivity[]> GetActivitiesByDate(DateTime startDate, DateTime endDate,
         string activityType, CancellationToken cancellationToken = default)
     {
-        if (startDate > endDate)
-        {
-            throw new ArgumentException($"{nameof(startDate)} must not be after {nameof(endDate)}.", nameof(startDate));
-        }
+        EnsureDateRange(startDate, endDate);
 
         var start = 0;
         // mimicking the behavior of the web interface that fetches 20 activities at a time
@@ -327,6 +324,8 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminBodyComposition> GetBodyComposition(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default)
     {
+        EnsureDateRange(startDate, endDate);
+
         var bodyCompositionUrl =
             $"{BodyCompositionUrl}?startDate={startDate:yyyy-MM-dd}&endDate={endDate:yyyy-MM-dd}";
 
@@ -343,6 +342,8 @@ public partial class GarminConnectClient : IGarminConnectClient
     public async Task<GarminRestingHeartRate> GetRestingHeartRate(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default)
     {
+        EnsureDateRange(startDate, endDate);
+
         var profile = await GetSocialProfile(cancellationToken)
             ?? throw new InvalidOperationException("Social profile could not be loaded.");
 
@@ -354,14 +355,18 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminCaloriesDaily[]> GetCaloriesDaily(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default)
     {
-        var caloriesUrl = $"{CaloriesDailyUrl}{startDate:yyyy-MM-dd}/{endDate:yyyy-MM-dd}";
+        EnsureDateRange(startDate, endDate);
 
-        return _context.GetAndDeserialize<GarminCaloriesDaily[]>(caloriesUrl, cancellationToken);
+        return GetInChunks(startDate, endDate, CaloriesDailyMaxDays, (start, end) =>
+            _context.GetAndDeserialize<GarminCaloriesDaily[]>(
+                $"{CaloriesDailyUrl}{start:yyyy-MM-dd}/{end:yyyy-MM-dd}", cancellationToken));
     }
 
     public Task<GarminWeeklySteps[]> GetWeeklySteps(DateTime endDate, int weeks = 52,
         CancellationToken cancellationToken = default)
     {
+        EnsureWeeks(weeks);
+
         var weeklyStepsUrl = $"{WeeklyStepsUrl}{endDate:yyyy-MM-dd}/{weeks}";
 
         return _context.GetAndDeserialize<GarminWeeklySteps[]>(weeklyStepsUrl, cancellationToken);
@@ -370,6 +375,8 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminWeeklyStress[]> GetWeeklyStress(DateTime endDate, int weeks = 52,
         CancellationToken cancellationToken = default)
     {
+        EnsureWeeks(weeks);
+
         var weeklyStressUrl = $"{WeeklyStressUrl}{endDate:yyyy-MM-dd}/{weeks}";
 
         return _context.GetAndDeserialize<GarminWeeklyStress[]>(weeklyStressUrl, cancellationToken);
@@ -378,6 +385,8 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminWeeklyIntensityMinutes[]> GetWeeklyIntensityMinutes(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default)
     {
+        EnsureDateRange(startDate, endDate, WeeklyIntensityMinutesMaxDays);
+
         var weeklyIntensityMinutesUrl = $"{WeeklyIntensityMinutesUrl}{startDate:yyyy-MM-dd}/{endDate:yyyy-MM-dd}";
 
         return _context.GetAndDeserialize<GarminWeeklyIntensityMinutes[]>(weeklyIntensityMinutesUrl, cancellationToken);
@@ -448,10 +457,11 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminBodyBatteryData[]> GetWelnessBodyBatteryData(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default)
     {
-        var bodyBatteryUrl =
-            $"{BodyBatteryUrl}?startDate={startDate:yyyy-MM-dd}&endDate={endDate:yyyy-MM-dd}";
+        EnsureDateRange(startDate, endDate);
 
-        return _context.GetAndDeserialize<GarminBodyBatteryData[]>(bodyBatteryUrl, cancellationToken);
+        return GetInChunks(startDate, endDate, BodyBatteryMaxDays, (start, end) =>
+            _context.GetAndDeserialize<GarminBodyBatteryData[]>(
+                $"{BodyBatteryUrl}?startDate={start:yyyy-MM-dd}&endDate={end:yyyy-MM-dd}", cancellationToken));
     }
 
     #endregion
@@ -469,6 +479,8 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminBloodPressureMeasurement[]> GetBloodPressureRange(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default)
     {
+        EnsureDateRange(startDate, endDate);
+
         var bloodPressureUrl = $"{BloodPressureUrl}/daily/last/{startDate:yyyy-MM-dd}/{endDate:yyyy-MM-dd}";
 
         return _context.GetAndDeserialize<GarminBloodPressureMeasurement[]>(bloodPressureUrl, cancellationToken);
@@ -507,6 +519,8 @@ public partial class GarminConnectClient : IGarminConnectClient
     public Task<GarminReportHrvStatus> GetReportHrvStatus(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default)
     {
+        EnsureDateRange(startDate, endDate, ReportHrvStatusMaxDays);
+
         var hrvUrl =
             $"{ReportHrvStatusUrl}{startDate:yyyy-MM-dd}/{endDate:yyyy-MM-dd}";
 
@@ -519,9 +533,69 @@ public partial class GarminConnectClient : IGarminConnectClient
 
     public Task<GarminWeightRange> GetWeightRange(DateTime startDate, DateTime endDate, CancellationToken cancellationToken = default)
     {
+        EnsureDateRange(startDate, endDate);
+
         var weightUrl = $"{WeightUrl}/range/{startDate:yyyy-MM-dd}/{endDate:yyyy-MM-dd}?includeAll=true";
 
         return _context.GetAndDeserialize<GarminWeightRange>(weightUrl, cancellationToken);
+    }
+
+    #endregion
+
+    #region Date ranges
+
+    // Longest range Garmin answers, in days counting both ends, measured against the API in 2026-12.
+    // Longer ranges get HTTP 400.
+    private const int CaloriesDailyMaxDays = 28;
+    private const int BodyBatteryMaxDays = 31;
+    private const int WeeklyIntensityMinutesMaxDays = 366;
+    private const int ReportHrvStatusMaxDays = 367;
+    private const int MaxWeeks = 52;
+
+    private static void EnsureDateRange(DateTime startDate, DateTime endDate, int? maxDays = null)
+    {
+        if (startDate.Date > endDate.Date)
+        {
+            throw new ArgumentException($"{nameof(startDate)} must not be after {nameof(endDate)}.", nameof(startDate));
+        }
+
+        var days = (endDate.Date - startDate.Date).Days + 1;
+        if (days > maxDays)
+        {
+            throw new ArgumentException(
+                $"Garmin accepts at most {maxDays} days here, the range has {days}.", nameof(endDate));
+        }
+    }
+
+    private static void EnsureWeeks(int weeks)
+    {
+        if (weeks is < 1 or > MaxWeeks)
+        {
+            throw new ArgumentOutOfRangeException(nameof(weeks), weeks, $"Garmin accepts 1 to {MaxWeeks} weeks.");
+        }
+    }
+
+    /// <summary>
+    /// Splits a range longer than Garmin accepts into consecutive requests of daily entries,
+    /// which never overlap, and joins the results in date order.
+    /// </summary>
+    private static async Task<T[]> GetInChunks<T>(DateTime startDate, DateTime endDate, int maxDays,
+        Func<DateTime, DateTime, Task<T[]>> request)
+    {
+        var results = new List<T>();
+        var last = endDate.Date;
+
+        for (var chunkStart = startDate.Date; chunkStart <= last; chunkStart = chunkStart.AddDays(maxDays))
+        {
+            var chunkEnd = chunkStart.AddDays(maxDays - 1);
+            var chunk = await request(chunkStart, chunkEnd < last ? chunkEnd : last);
+            if (chunk is not null)
+            {
+                results.AddRange(chunk);
+            }
+        }
+
+        return results.ToArray();
     }
 
     #endregion

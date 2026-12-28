@@ -23,7 +23,6 @@ public class GarminConnectContext
 
     private const int Attempts = 3;
     private const int DelayAfterFailAuth = 300;
-    private const string DiBackend = "connectapi.garmin.com";
     private static readonly TimeSpan RefreshBeforeExpiry = TimeSpan.FromMinutes(15);
     private readonly GarminAuthenticationService _garminAuthenticationService;
 
@@ -273,7 +272,7 @@ public class GarminConnectContext
                 if (!string.IsNullOrEmpty(_authParameters.Cookies))
                     httpRequestMessage.Headers.Add("cookie", _authParameters.Cookies);
                 httpRequestMessage.Headers.Add("authorization", $"Bearer {accessToken}");
-                httpRequestMessage.Headers.Add("di-backend", DiBackend);
+                httpRequestMessage.Headers.Add("di-backend", $"connectapi.{_authParameters.Domain}");
                 httpRequestMessage.Content = contentFactory?.Invoke();
 
                 response = await _httpClient.SendAsync(httpRequestMessage, cancellationToken);

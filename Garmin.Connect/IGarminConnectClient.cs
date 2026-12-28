@@ -40,7 +40,7 @@ public interface IGarminConnectClient
     Task<GarminStepsData[]> GetWellnessStepsData(DateTime date, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetch hrv summary data between specific dates
+    /// Fetch hrv summary data between specific dates, at most 367 days counting both ends
     /// </summary>
     Task<GarminReportHrvStatus> GetReportHrvStatus(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default);
@@ -57,7 +57,7 @@ public interface IGarminConnectClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetch available body battery data (only for date)
+    /// Fetch daily body battery data between specific dates. Ranges over 31 days are fetched in several requests
     /// </summary>
     Task<GarminBodyBatteryData[]> GetWelnessBodyBatteryData(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default);
@@ -69,25 +69,25 @@ public interface IGarminConnectClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetch calories data between specific dates
+    /// Fetch calories data between specific dates. Ranges over 28 days are fetched in several requests
     /// </summary>
     Task<GarminCaloriesDaily[]> GetCaloriesDaily(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetch weekly steps aggregates ending on the given date
+    /// Fetch weekly steps aggregates ending on the given date, for 1 to 52 weeks
     /// </summary>
     Task<GarminWeeklySteps[]> GetWeeklySteps(DateTime endDate, int weeks = 52,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetch weekly stress aggregates ending on the given date
+    /// Fetch weekly stress aggregates ending on the given date, for 1 to 52 weeks
     /// </summary>
     Task<GarminWeeklyStress[]> GetWeeklyStress(DateTime endDate, int weeks = 52,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Fetch weekly intensity minutes aggregates between specific dates
+    /// Fetch weekly intensity minutes aggregates between specific dates, at most 366 days counting both ends
     /// </summary>
     Task<GarminWeeklyIntensityMinutes[]> GetWeeklyIntensityMinutes(DateTime startDate, DateTime endDate,
         CancellationToken cancellationToken = default);

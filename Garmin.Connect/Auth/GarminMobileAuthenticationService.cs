@@ -21,6 +21,7 @@ internal sealed class GarminMobileAuthenticationService
     private const string IosLoginUserAgent =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
     private const string NativeApiUserAgent = "GCM-Android-5.23";
+    // A grant type name, not a host: it stays on garmin.com for China accounts too.
     private const string ServiceTicketGrantType =
         "https://connectapi.garmin.com/di-oauth2-service/oauth/grant/service_ticket";
 
